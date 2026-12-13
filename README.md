@@ -4,7 +4,9 @@
 
 資料：480 筆茶樣，22 種元素（E1–E22）
 
-## 產地鑑別模型（`tea_origin_models.R`）
+## 1. 產地鑑別模型
+
+### LDA、QDA、Tree、Hierarchical clustering、SVM kernel（`tea_origin_models.R`）
 
 - 前處理：元素濃度取 log；80% 訓練、20% 測試
 - 模型：
@@ -17,3 +19,11 @@
 - 程式最後可讀入新的 testing data 直接預測
 
 使用套件：MASS、tree、e1071、class
+
+### Logistic、KNN、K-means clustering、SVM（hard / soft margin）
+
+待補
+
+## 2. 混茶鑑別與混茶比例估計
+
+待補
