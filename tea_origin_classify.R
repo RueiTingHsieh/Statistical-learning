@@ -250,7 +250,8 @@ table(Predicted = pred_hc, Actual = test_df$y)
 model_names <- c("Logistic", "KNN", "LDA", "QDA", "Tree", "SVM_hard", "SVM_soft",
                  "SVM_radial", "SVM_poly", "K_means", "HClust")
 cv_acc <- matrix(0, nrow = K, ncol = 11)
-colnames(cv_acc) <- model_names
+cv_tw  <- matrix(0, nrow = K, ncol = 11)
+colnames(cv_acc) <- colnames(cv_tw) <- model_names
 
 for (k in 1:K) {
   tr <- train_df[folds != k, ]
@@ -265,21 +266,27 @@ for (k in 1:K) {
   fit_rad   <- svm(y ~ ., data = tr, kernel = "radial", cost = best_rad$cost, gamma = best_rad$gamma)
   fit_poly  <- svm(y ~ ., data = tr, kernel = "polynomial", cost = best_poly$cost, degree = best_poly$degree)
 
-  cv_acc[k, 1]  <- mean(logit_predict(fit_logit, va) == va$y)
-  cv_acc[k, 2]  <- mean(knn_predict(tr, va, best_knn_k, fold_vars[[k]]) == va$y)
-  cv_acc[k, 3]  <- mean(predict(fit_lda, va)$class == va$y)
-  cv_acc[k, 4]  <- mean(predict(fit_qda, va)$class == va$y)
-  cv_acc[k, 5]  <- mean(predict(fit_tree, va, type = "class") == va$y)
-  cv_acc[k, 6]  <- mean(predict(fit_hard, va) == va$y)
-  cv_acc[k, 7]  <- mean(predict(fit_soft, va) == va$y)
-  cv_acc[k, 8]  <- mean(predict(fit_rad, va) == va$y)
-  cv_acc[k, 9]  <- mean(predict(fit_poly, va) == va$y)
-  cv_acc[k, 10] <- mean(km_predict(tr, va, best_km_k) == va$y)
-  cv_acc[k, 11] <- mean(hc_predict(tr, va, best_hc_k) == va$y)
+  cv_pred <- list(logit_predict(fit_logit, va),
+                  knn_predict(tr, va, best_knn_k, fold_vars[[k]]),
+                  predict(fit_lda, va)$class,
+                  predict(fit_qda, va)$class,
+                  predict(fit_tree, va, type = "class"),
+                  predict(fit_hard, va),
+                  predict(fit_soft, va),
+                  predict(fit_rad, va),
+                  predict(fit_poly, va),
+                  km_predict(tr, va, best_km_k),
+                  hc_predict(tr, va, best_hc_k))
+  for (j in 1:11) {
+    cv_acc[k, j] <- mean(cv_pred[[j]] == va$y)
+    cv_tw[k, j]  <- sum(cv_pred[[j]] == 0 & va$y == 1)
+  }
 }
-cat("=== 10-Fold CV 準確率 (%) ===\n")
-cv_table <- data.frame(Mean = colMeans(cv_acc), SD = apply(cv_acc, 2, sd))
-print(round(cv_table * 100, 2))
+cat("=== 10-Fold CV (TW_err = 台灣被判成非台灣的筆數) ===\n")
+cv_table <- data.frame(Accuracy = round(colMeans(cv_acc) * 100, 2),
+                       SD       = round(apply(cv_acc, 2, sd) * 100, 2),
+                       TW_err   = colSums(cv_tw))
+print(cv_table)
 
 
 # ===== Test data =====
@@ -295,39 +302,30 @@ cat("=== 11 種模型在 Test Data (n =", nrow(test_df), ") 的表現 (%) ===\n"
 print(round(t(result) * 100, 2))
 
 
-# ===== Overall comparison (sorted by CV accuracy) =====
-compare <- data.frame(CV = cv_table$Mean, Test = result["Accuracy", ], row.names = model_names)
-print(round(compare[order(-compare$CV), ] * 100, 2))
+# ===== Overall comparison: 先比 TW_err (越少越好), 再比準確率 =====
+test_tw <- sapply(pred_list, function(p) sum(p == 0 & test_df$y == 1))
+compare <- data.frame(CV_TW_err = cv_table$TW_err, CV_acc = cv_table$Accuracy,
+                      Test_TW_err = test_tw, Test_acc = round(result["Accuracy", ] * 100, 2),
+                      row.names = model_names)
+compare <- compare[order(compare$CV_TW_err, -compare$CV_acc), ]
+compare
+best_model <- rownames(compare)[1]
+best_model
 
 
-# ===== 期末報告當天: 用全部 479 筆重新建模, 預測新資料 =====
-new_df <- read.csv("testing_data.csv")
+# ===== 期末報告當天: 用全部 479 筆重新建 SVM radial, 預測測試資料 =====
+rad_all <- svm(y ~ ., data = df, kernel = "radial", cost = best_rad$cost, gamma = best_rad$gamma)
+
+test_file <- "47Testing0.csv"
+raw_df <- read.csv(test_file)
+new_df <- raw_df
 new_df[, ele] <- log(new_df[, ele] + 0.0001)
 
-logit_all <- glm(y ~ ., data = df, family = binomial)
-lda_all   <- lda(y ~ ., data = df)
-qda_all   <- qda(y ~ ., data = df)
-set.seed(121)
-tree_all  <- prune.misclass(tree(y ~ ., data = df), best = best_size)
-hard_all  <- svm(y ~ ., data = df, kernel = "linear", cost = hard_cost, scale = TRUE)
-soft_all  <- svm(y ~ ., data = df, kernel = "linear", cost = best_cost, scale = TRUE)
-rad_all   <- svm(y ~ ., data = df, kernel = "radial", cost = best_rad$cost, gamma = best_rad$gamma)
-poly_all  <- svm(y ~ ., data = df, kernel = "polynomial", cost = best_poly$cost, degree = best_poly$degree)
+pred <- predict(rad_all, new_df)
+raw_df$Prediction <- ifelse(pred == 1, "Taiwan", "non-Taiwan")
 
-new_pred <- data.frame(
-  Logistic   = logit_predict(logit_all, new_df),
-  KNN        = knn_predict(df, new_df, best_knn_k, aic_vars(df)),
-  LDA        = predict(lda_all, new_df)$class,
-  QDA        = predict(qda_all, new_df)$class,
-  Tree       = predict(tree_all, new_df, type = "class"),
-  SVM_hard   = predict(hard_all, new_df),
-  SVM_soft   = predict(soft_all, new_df),
-  SVM_radial = predict(rad_all, new_df),
-  SVM_poly   = predict(poly_all, new_df),
-  K_means    = km_predict(df, new_df, best_km_k),
-  HClust     = hc_predict(df, new_df, best_hc_k))
-new_pred
+out_file <- paste0(sub("\\.csv$", "", test_file), "_prediction.csv")
+write.csv(raw_df, out_file, row.names = FALSE)
 
-# 如果 testing_data.csv 有 Country 欄位, 可以算每個模型的準確率
-# new_y <- ifelse(new_df$Country == "Taiwan", 1, 0)
-# colMeans(new_pred == new_y)
+data.frame(Sample = 1:nrow(raw_df), Prediction = raw_df$Prediction)
+table(raw_df$Prediction)

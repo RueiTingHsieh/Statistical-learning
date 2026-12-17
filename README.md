@@ -17,12 +17,12 @@
   - Classification tree（cross-validation 修剪）
   - SVM：hard margin、soft margin、radial kernel、polynomial kernel
   - K-means clustering、Hierarchical clustering（分群後用多數決當分類器）
-- 評估：10-fold cross-validation 準確率（含標準差），以及測試集的 accuracy、sensitivity、specificity、混淆矩陣
-- 報告當天：用全部 479 筆重新建模，讀入 `testing_data.csv` 預測新資料
+- 評估：10-fold cross-validation 的準確率、標準差，以及「臺灣被判成非臺灣」的筆數；測試集的 accuracy、sensitivity、specificity、混淆矩陣
+- 選模型的標準（依老師要求）：先讓臺灣被判成非臺灣的筆數越少越好，再讓準確率越高越好 → 選出 SVM radial kernel
+- 預測測試資料：用全部 479 筆重新建 SVM radial，讀入 `47Testing0.csv`，在原檔最後加一欄 `Prediction`（`Taiwan` / `non-Taiwan`），輸出成 `47Testing0_prediction.csv`
 - 使用套件：`MASS`、`tree`、`e1071`、`class`
 
-執行方式：把 `tea_origin_classify.R` 和 `2026SL_projectDATA.csv` 放在同一個資料夾，工作目錄設在該資料夾後執行整份程式。
-報告當天的那一段需要 `testing_data.csv`（要有 E1–E22 欄位）。
+執行方式：把 `tea_origin_classify.R`、`2026SL_projectDATA.csv`、`47Testing0.csv` 放在同一個資料夾，工作目錄設在該資料夾後執行整份程式。
 
 ## 2. 混茶鑑別與混茶比例估計
 
